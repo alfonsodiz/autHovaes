@@ -76,3 +76,13 @@ LISTO PARA CONTINUAR
 - mecanografiado-002: sin cambios (coincidencia exacta, confianza 1.0).
 - Ningún campo empeorado; no se detectaron falsos positivos.
 - Informe: `docs/validation/MATCHING_TERRITORIAL_ANALYSIS_2.md`.
+
+## Notas de la sesión 009
+
+- Ejecutado el pipeline sobre los 16 PDFs de prueba (7 mecanografiados + 9 manuscritos) con sus correspondientes `_esperado.json`.
+- Generado informe de baseline riguroso: `docs/validation/BASELINE_16PDFS.md`.
+- Precisión global: 27.9% (correcto exacto), 34.9% (incluyendo variaciones).
+- Mecanografiados: precisión 54.4% (63.2% con variación). Manuscritos: precisión 7.3% (12.8% con variación).
+- Campos que fallan sistemáticamente (>50%): tipoVia, bloque, andar, porta, parroquia, examesOficiais (100%), dni (87.5%), cp (75%), correo (68.8%), etc.
+- Matching territorial: solo 7 de 16 PDFs tienen provincia/concello/localidade correctos (los que OCR leyó bien); el resto queda vacío (sin ruido).
+- Ningún `scripts/ocr.py` modificado en esta sesión (solo ejecución y análisis).

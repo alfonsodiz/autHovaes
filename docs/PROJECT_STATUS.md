@@ -49,7 +49,7 @@
 - [x] Ajuste de umbral de corrección de 0.85 a 0.80; recuperado `mecanografiado-001` (concello "Carballiño (O)" 32019, score 0.8333) (`docs/validation/MATCHING_TERRITORIAL_ANALYSIS_2.md`).
 - [ ] Contrato JSON (`DATA_MODEL.md` como fichero, no solo como documento).
 - [ ] Extensión Chrome (`manifest.json`, `background.js`, `content.js`).
-- [ ] Baseline con PDFs reales (`OCR_VALIDATION.md`).
+- [x] Baseline riguroso con 16 PDFs (7 mecanografiados + 9 manuscritos) comparados contra `_esperado.json` (`docs/validation/BASELINE_16PDFS.md`). Precisión global 27.9% (34.9% con variación).
 - [ ] Mapeo `codAnoAcademico` → año (pendiente de recibir el JSON del formulario).
 
 ## Pendiente

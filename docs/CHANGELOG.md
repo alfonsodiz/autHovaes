@@ -14,6 +14,17 @@
 
 ## Registro
 
+### 2026-11-27 (sesión 009)
+
+#### Added
+
+- `docs/validation/BASELINE_16PDFS.md`: informe de baseline riguroso con 16 PDFs (7 mecanografiados + 9 manuscritos) comparados contra `_esperado.json`.
+- `docs/sessions/SESSION-009.md`: registro de la sesión 009.
+
+#### Changed
+
+- `docs/HANDOVER.md`, `docs/PROJECT_STATUS.md`, `docs/NEXT_SESSION.md`: reflejado baseline de 16 PDFs completado.
+
 ### 2026-11-27
 
 #### Added
