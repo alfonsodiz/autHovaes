@@ -14,6 +14,142 @@
 
 ## Registro
 
+### 2026-12-16 (sesión 021)
+
+#### Added
+- `scripts/probar_pipeline_indra_todos.py`: script de prueba del pipeline OCR integrado con Indra OCR (words=True) sobre los 16 PDFs del baseline.
+- `recursos/salida/indra_integrado_todos_resultados.json`: resultados detallados del pipeline integrado (368 campos con valor esperado, 225 correctos, 61.14% precisión global).
+- `docs/validation/INDRA_OCR_INTEGRATION_ANALYSIS.md`: informe de integración con cambios en `scripts/ocr.py`, resultados por PDF, comparación con baseline PaddleOCR-json y comparación con Indra OCR sin integrar.
+
+#### Changed
+- `scripts/ocr.py`: Indra OCR (con `words=True`) sustituye a PaddleOCR-json como motor OCR. Eliminado `subprocess`, `pypdfium2`, `_PADDLE_OCR_JSON`, `ejecutar_paddleocr_json()`, `extraer_primera_pagina_como_imagen()`. Añadido `indra_ocr` import, `ejecutar_indra_ocr()`, adaptación de `centro_bbox()` para formato de bbox de Indra. `main()` usa `ejecutar_indra_ocr()` directamente sobre el PDF.
+- `docs/HANDOVER.md`: añadidas notas de la sesión 021 (integración de Indra OCR en el pipeline, precisión 90.68% / 38.16%).
+- `docs/PROJECT_STATUS.md`: marcada integración de Indra OCR en `scripts/ocr.py` como completada.
+- `docs/NEXT_SESSION.md`: marcada integración de Indra OCR como completada.
+
+#### Decisions
+- Indra OCR (con `words=True`) es el nuevo motor OCR del pipeline, sustituyendo a PaddleOCR-json.
+- Para mecanografiados: motor principal (90.68% vs 54.4% de PaddleOCR-json, +36.28 pp).
+- Para manuscritos: motor de fallback (38.16% vs 7.3% de PaddleOCR-json, +30.86 pp).
+- `words=True` habilita matching posicional por bboxes en todos los 16 PDFs, necesario para futuras mejoras.
+- No se modificó el contrato JSON de salida (`DATA_MODEL.md`).
+
+### 2026-12-16 (sesión 020)
+
+#### Added
+- `scripts/probar_indra_words_todos.py`: script de prueba de Indra OCR con `words=True` sobre TODOS los 16 PDFs del baseline (7 mecanografiados + 9 manuscritos).
+- `recursos/salida/indra_words_todos_resultados.json`: resultados detallados por PDF y campo (368 campos con valor esperado, 217 correctos, 58.97% precisión global).
+- `docs/validation/INDRA_OCR_WORDS_TODOS_ANALYSIS.md`: informe de análisis con tablas por PDF, precisión global, comparación con `words=False` y PaddleOCR-json, patrones de error y conclusión.
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 020 (prueba de `words=True` sobre 16 PDFs, conclusión viable para pipeline).
+- `docs/PROJECT_STATUS.md`: marcada prueba de `words=True` sobre 16 PDFs como completada.
+- `docs/NEXT_SESSION.md`: marcada prueba de `words=True` sobre 16 PDFs como completada.
+
+#### Decisions
+- `words=True` mantiene la precisión idéntica a `words=False` (89.44% mecanografiados, 35.27% manuscritos) porque el texto extraído es el mismo.
+- `words=True` habilita matching posicional por bboxes en todos los 16 PDFs, necesario para futuras mejoras del pipeline.
+- No se modifica `scripts/ocr.py` en esta sesión.
+
+### 2026-12-16 (sesión 019)
+
+#### Added
+- `scripts/probar_indra_words.py`: script de prueba de Indra OCR con `words=True` sobre `mecanografiado-001` y `manuscrito-001`.
+- `recursos/salida/indra_words_resultados.json`: resultados resumidos (344 palabras en mecanografiado, 335 en manuscrito, con bboxes).
+- `docs/validation/INDRA_OCR_WORDS_ANALYSIS.md`: informe de análisis con comparación con y sin `words=True`, patrones de error y conclusión.
+- `docs/sessions/SESSION-019.md`: registro de la sesión 019 (prueba de `words=True`).
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 019 (prueba de `words=True`, conclusión viable para pipeline).
+- `docs/PROJECT_STATUS.md`: marcada prueba de `words=True` como completada; añadida pendiente de implementar matching por etiquetas con bboxes.
+- `docs/NEXT_SESSION.md`: marcada prueba de `words=True` como completada.
+
+#### Decisions
+- `words=True` es viable para el pipeline: no añade coste computacional, mismo texto extraído, pero habilita matching por etiquetas basado en coordenadas (bboxes por palabra).
+- No corrige errores de reconocimiento (DNI Z→7, concello no detectado, etc.).
+- No se modifica `scripts/ocr.py` en esta sesión.
+
+### 2026-12-16 (sesión 018)
+
+#### Added
+- `scripts/probar_indra_todos_manuscritos.py`: script de prueba de Indra OCR sobre los 9 PDFs manuscritos del baseline.
+- `recursos/salida/indra_manuscritos_resultados.json`: resultados detallados por PDF y campo (207 campos con valor esperado, 73 correctos, 35.27% precisión).
+- `docs/validation/INDRA_OCR_MANUSCRITOS_ANALYSIS.md`: informe de análisis con tabla por PDF, precisión global, comparación con PaddleOCR-json y TrOCR handwritten, patrones de error y conclusión.
+- `docs/sessions/SESSION-018.md`: registro de la sesión 018 (validación de Indra OCR sobre 9 manuscritos).
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 018 (Indra OCR validado sobre 9 manuscritos, 35.27% precisión).
+- `docs/PROJECT_STATUS.md`: marcada prueba de Indra OCR sobre 9 manuscritos como completada; tarea de integración actualizada.
+- `docs/NEXT_SESSION.md`: marcada validación de Indra OCR sobre 9 manuscritos como completada.
+
+#### Decisions
+- Indra OCR mejora claramente en manuscritos (35.27% vs 7.3% de PaddleOCR-json vs 2.96% de TrOCR handwritten) pero la precisión sigue siendo baja para usarse como motor principal sin revisión intensiva del usuario. Recomendado como motor de fallback específico para manuscritos.
+- Indra OCR es viable como motor principal para formularios mecanografiados (89.44% vs 54.4% de PaddleOCR-json).
+- No se modifica `scripts/ocr.py` en esta sesión.
+
+### 2026-12-16 (sesión 017)
+
+#### Added
+- `scripts/probar_indra_todos_mecanografiados.py`: script de prueba de Indra OCR sobre los 7 PDFs mecanografiados del baseline.
+- `recursos/salida/indra_mecanografiados_resultados.json`: resultados detallados por PDF y campo (161 campos con valor esperado, 144 correctos, 89.44% precisión).
+- `docs/validation/INDRA_OCR_MECANOGRAFIADOS_ANALYSIS.md`: informe de análisis con tabla por PDF, precisión global, comparación con PaddleOCR-json, patrones de error y conclusión.
+- `docs/sessions/SESSION-017.md`: registro de la sesión 017 (validación de Indra OCR sobre 7 mecanografiados).
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 017 (Indra OCR validado sobre 7 mecanografiados, 89.44% precisión).
+- `docs/PROJECT_STATUS.md`: marcada prueba de Indra OCR sobre 7 mecanografiados como completada; tarea de integración actualizada.
+- `docs/NEXT_SESSION.md`: marcada validación de Indra OCR sobre 7 mecanografiados como completada.
+
+#### Decisions
+- Indra OCR es viable como motor principal para formularios mecanografiados: 89.44% precisión global en 7 documentos vs 54.4% de PaddleOCR-json (+35 pp de mejora). Errores consistentes y corregibles con validación de formato y matching territorial.
+- No se modifica `scripts/ocr.py` en esta sesión.
+
+### 2026-12-16 (sesión 016)
+
+#### Added
+- `scripts/probar_indra.py`: reescrito para probar Indra OCR sobre `mecanografiado-001.pdf` (antes probaba `manuscrito-001_p1.png`).
+- `docs/sessions/SESSION-016.md`: registro de la sesión 016 (prueba de Indra OCR sobre mecanografiado-001).
+- Sección 9 en `docs/validation/INDRA_OCR_ANALYSIS.md`: análisis de Indra OCR sobre mecanografiado-001 (91.3% precisión vs 54.4% de PaddleOCR-json).
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 016 (Instalación de indra-ocr, prueba sobre mecanografiado-001, conclusión positiva).
+- `docs/PROJECT_STATUS.md`: tarea de integración de indra-ocr actualizada (motor alternativo para manuscritos y motor principal para mecanografiados); añadidas nuevas pendientes (precisión estadística sobre 7 mecanografiados, probar `words=True`, evaluar en manuscritos).
+- `docs/NEXT_SESSION.md`: marcada prueba de Indra OCR sobre mecanografiado-001 como completada.
+
+#### Decisions
+- Indra OCR mejora claramente la precisión en mecanografiados (91.3% en mecanografiado-001 vs 54.4% de PaddleOCR-json en baseline). Se recomienda considerar Indra OCR como motor principal para mecanografiados y como fallback para manuscritos.
+- No se modifica `scripts/ocr.py` en esta sesión.
+
+### 2026-12-14 (sesión 013)
+
+#### Added
+- `scripts/probar_trocr_handwritten_todos.py`: script de prueba exhaustiva de TrOCR handwritten (ONNX) sobre los 911 recortes de PaddleOCR-json de los 9 manuscritos (manuscrito-001 a manuscrito-009).
+- `recursos/salida/trocr_handwritten_todos.json`: resultados detallados por detección (texto PaddleOCR, texto TrOCR, similitud, campo, correcto/incorrecto/vacío).
+- `docs/validation/TROCR_HANDWRITTEN_ANALYSIS.md`: informe de análisis con tabla por manuscrito, precisión global, comparación con PaddleOCR-json (7.3%), campos que funcionan mejor/peor y conclusión.
+- `docs/sessions/SESSION-012.md`: registro de la sesión 013 (actualizado con notas de la sesión de TrOCR handwritten).
+
+#### Changed
+- `docs/HANDOVER.md`: añadidas notas de la sesión 013 (prueba exhaustiva de TrOCR handwritten, resultado negativo).
+- `docs/PROJECT_STATUS.md`: marcada prueba exhaustiva de TrOCR handwritten como completada (no se integra); añadido pendiente de generar `_esperado.json` reales por manuscrito.
+- `docs/NEXT_SESSION.md`: actualizadas tareas completadas y riesgos a vigilar (incluyendo que `_esperado.json` son plantillas idénticas).
+
+#### Decisions
+- TrOCR handwritten NO se integra como motor OCR ni fallback para manuscritos: obtiene 2.96% de precisión frente al 6.7% de PaddleOCR-json sobre los mismos 911 recortes (empeora en −3.73 pp). No supera a PaddleOCR en ninguno de los 9 manuscritos.
+- Mantener PaddleOCR-json como motor OCR. Se recomienda generar `_esperado.json` reales por manuscrito para mediciones de precisión absoluta fiables.
+
+### 2026-12-09 (sesión 012)
+
+#### Added
+- `docs/validation/INDRA_OCR_ANALYSIS.md`: informe de análisis de `indra-ocr` sobre `manuscrito-001_p1.png`, comparado con `_esperado.json` y el pipeline actual (PaddleOCR-json). Conclusión: viable como motor de fallback para manuscritos, no como sustituto directo.
+- `docs/sessions/SESSION-012.md`: registro de la sesión 012.
+- `recursos/salida/indra_manuscrito-001_raw.txt`: texto crudo devuelto por `indra-ocr`.
+
+#### Changed
+- `docs/HANDOVER.md`, `docs/PROJECT_STATUS.md`, `docs/NEXT_SESSION.md`: reflejado análisis de `indra-ocr` y decisión de integración como fallback.
+
+#### Decisions
+- `indra-ocr` se integra como motor de fallback para manuscritos (no se modifica `scripts/ocr.py` en esta sesión); se reutiliza el anclaje por palabras clave, la validación de formato y el matching territorial, con `status: "review"` en todos los campos.
+
 ### 2026-11-27 (sesión 009)
 
 #### Added

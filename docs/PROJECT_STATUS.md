@@ -50,12 +50,21 @@
 - [ ] Contrato JSON (`DATA_MODEL.md` como fichero, no solo como documento).
 - [ ] Extensión Chrome (`manifest.json`, `background.js`, `content.js`).
 - [x] Baseline riguroso con 16 PDFs (7 mecanografiados + 9 manuscritos) comparados contra `_esperado.json` (`docs/validation/BASELINE_16PDFS.md`). Precisión global 27.9% (34.9% con variación).
+- [x] Prueba exhaustiva de TrOCR handwritten (ONNX) sobre los 911 recortes de los 9 manuscritos (`docs/validation/TROCR_HANDWRITTEN_ANALYSIS.md`). Resultado: TrOCR 2.96% vs PaddleOCR 6.7% — NO mejora, no se integra.
 - [ ] Mapeo `codAnoAcademico` → año (pendiente de recibir el JSON del formulario).
 
 ## Pendiente
 
+- [x] Ejecutar Indra OCR sobre todos los 7 mecanografiados del baseline para obtener precisión estadística rigurosa: 89.44% (informe en `docs/validation/INDRA_OCR_MECANOGRAFIADOS_ANALYSIS.md`).
+- [x] Ejecutar Indra OCR sobre todos los 9 manuscritos del baseline: 35.27% (informe en `docs/validation/INDRA_OCR_MANUSCRITOS_ANALYSIS.md`).
+- [x] Probar `words=True` para obtener bboxes por palabra y habilitar matching por etiquetas con Indra OCR (informe en `docs/validation/INDRA_OCR_WORDS_ANALYSIS.md`).
+- [x] Probar `words=True` sobre TODOS los 16 PDFs del baseline para validar mejora en matching (informe en `docs/validation/INDRA_OCR_WORDS_TODOS_ANALYSIS.md`). Resultado: precisión idéntica a `words=False` (89.44% / 35.27%), bboxes disponibles en todos los PDFs.
+- [x] Integrar Indra OCR (con `words=True`) en `scripts/ocr.py` sustituyendo a PaddleOCR-json. Resultado: 90.68% (mecanografiados), 38.16% (manuscritos), 61.14% global (informe en `docs/validation/INDRA_OCR_INTEGRATION_ANALYSIS.md`).
+- [ ] Integrar `indra-ocr` como motor alternativo para manuscritos y como motor principal para mecanografiados (análisis en `docs/validation/INDRA_OCR_ANALYSIS.md`, `docs/validation/INDRA_OCR_MECANOGRAFIADOS_ANALYSIS.md` y `docs/validation/INDRA_OCR_MANUSCRITOS_ANALYSIS.md`): reutilizar anclaje por palabras clave, validación de formato por campo y matching territorial; `status: "review"` en todos los campos. No modificar `scripts/ocr.py` hasta la sesión de integración.
+- [ ] Implementar matching por etiquetas con bboxes en `scripts/ocr.py` (sesion futura).
 - [ ] Licencia del proyecto (o confirmar que se mantiene sin licencia).
 - [ ] (A medio plazo) Extractor propio del Nomenclátor para sustituir el catálogo de Hovaes (escenario C).
+- [ ] Generar `_esperado.json` reales por cada manuscrito (actualmente son plantillas idénticas de `mecanografiado-001.pdf`) para obtener precisión absoluta fiable en pruebas de OCR de manuscritos.
 
 ## Riesgos
 

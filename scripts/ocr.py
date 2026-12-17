@@ -16,19 +16,17 @@ Salida:
 import json
 import math
 import re
-import subprocess
 import sys
 import unicodedata
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
-_LIBS = _HERE.parent / "recursos" / "libs"
-if str(_LIBS) not in sys.path:
-    sys.path.insert(0, str(_LIBS))
+_LIBS_INDRA = _HERE.parent / "libs_indra"
+if str(_LIBS_INDRA) not in sys.path:
+    sys.path.insert(0, str(_LIBS_INDRA))
 
-import pypdfium2 as pdfium
+import indra_ocr  # noqa: E402
 
-_PADDLE_OCR_JSON = _HERE.parent / "recursos" / "paddleocr-json" / "PaddleOCR-json.exe"
 _CATALOGO_PATH = _HERE.parent / "recursos" / "catalogo-hovaes-lugares-galicia-completo.json"
 
 # ---------------------------------------------------------------------------
@@ -71,11 +69,19 @@ def similitud(a: str, b: str) -> float:
 
 
 def centro_bbox(bbox):
-    if not bbox or len(bbox) != 4:
+    if not bbox:
         return (0, 0)
-    xs = [p[0] for p in bbox]
-    ys = [p[1] for p in bbox]
-    return (sum(xs) / 4, sum(ys) / 4)
+    # Indra OCR devuelve [x0, y0, x1, y1] (4 floats)
+    # PaddleOCR-json devuelve [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] (4 puntos)
+    if len(bbox) == 4 and all(isinstance(p, (int, float)) for p in bbox):
+        # Formato Indra: [x0, y0, x1, y1]
+        return ((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
+    elif len(bbox) == 4:
+        # Formato PaddleOCR: [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]
+        xs = [p[0] for p in bbox]
+        ys = [p[1] for p in bbox]
+        return (sum(xs) / 4, sum(ys) / 4)
+    return (0, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -314,91 +320,37 @@ def aplicar_matching_territorial(campos, detecciones):
 
 
 # ---------------------------------------------------------------------------
-# Extracción PDF -> imagen
+# OCR con Indra OCR (words=True)
 # ---------------------------------------------------------------------------
 
-def extraer_primera_pagina_como_imagen(pdf_path: Path, salida_dir: Path, dpi: int = 300) -> Path:
-    if not pdf_path.is_file():
-        raise FileNotFoundError(f"No existe el PDF: {pdf_path}")
-
-    salida_dir.mkdir(parents=True, exist_ok=True)
-    salida_img = salida_dir / f"{pdf_path.stem}_p1.png"
-
-    pdf = pdfium.PdfDocument(str(pdf_path))
-    try:
-        if len(pdf) < 1:
-            raise ValueError(f"El PDF no tiene páginas: {pdf_path}")
-        page = pdf[0]
-        scale = dpi / 72.0
-        bitmap = page.render(scale=scale)
-        pil_image = bitmap.to_pil()
-        pil_image.save(str(salida_img), format="PNG")
-    finally:
-        pdf.close()
-
-    return salida_img
-
-
-# ---------------------------------------------------------------------------
-# OCR con PaddleOCR-json
-# ---------------------------------------------------------------------------
-
-def ejecutar_paddleocr_json(imagen_path: Path) -> list:
-    if not _PADDLE_OCR_JSON.is_file():
-        raise FileNotFoundError(f"No existe PaddleOCR-json: {_PADDLE_OCR_JSON}")
-
-    resultado = subprocess.run(
-        [str(_PADDLE_OCR_JSON), f'-image_path={imagen_path}'],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        cwd=str(_PADDLE_OCR_JSON.parent),
-        timeout=300,
+def ejecutar_indra_ocr(pdf_path: Path, dpi: int = 200) -> list:
+    """
+    Ejecuta Indra OCR con words=True sobre un PDF y devuelve las detecciones
+    de palabras con sus bboxes, en el mismo formato que usaba PaddleOCR-json.
+    """
+    converter = indra_ocr.load(
+        threads=4,
+        dpi=float(dpi),
+        mode="ocr",
+        image_ocr=True,
+        words=True,
     )
 
-    if resultado.returncode != 0:
-        raise RuntimeError(
-            f"PaddleOCR-json falló (código {resultado.returncode}): "
-            f"{resultado.stderr.strip()}"
-        )
-
-    salida = resultado.stdout.strip()
-    if not salida:
-        return []
-
-    try:
-        datos = json.loads(salida)
-    except json.JSONDecodeError:
-        inicio = salida.find("{")
-        fin = salida.rfind("}")
-        if inicio != -1 and fin != -1 and fin > inicio:
-            datos = json.loads(salida[inicio : fin + 1])
-        else:
-            raise
-
-    if isinstance(datos, dict):
-        if datos.get("code") != 100:
-            raise RuntimeError(
-                f"PaddleOCR-json devolvió código {datos.get('code')}: "
-                f"{datos.get('msg', 'sin mensaje')}"
-            )
-        datos = datos.get("data", [])
-    elif not isinstance(datos, list):
-        datos = []
-
     detecciones = []
-    for item in datos:
-        if not isinstance(item, dict):
+    for page_index, page in converter.convert(str(pdf_path), max_pages=1):
+        if not hasattr(page, "lines"):
             continue
-        texto = item.get("text", "")
-        box = item.get("box", [])
-        score = item.get("score", 0.0)
-        detecciones.append({
-            "raw_text": texto,
-            "bbox": box if isinstance(box, list) else [],
-            "confidence": float(score) if score else 0.0,
-        })
+        for line in page.lines:
+            if not hasattr(line, "words"):
+                continue
+            for w in line.words:
+                texto = w.text if hasattr(w, "text") else str(w)
+                box = w.box if hasattr(w, "box") else []
+                detecciones.append({
+                    "raw_text": texto,
+                    "bbox": box if isinstance(box, list) else [],
+                    "confidence": 1.0,  # Indra no proporciona confianza por palabra
+                })
     return detecciones
 
 
@@ -474,7 +426,12 @@ def asignar_etiquetas_a_campos(detecciones: list) -> dict:
             continue
         usadas_etiqueta.add(idx)
 
-        if len(d["bbox"]) == 4:
+        if len(d["bbox"]) == 4 and all(isinstance(p, (int, float)) for p in d["bbox"]):
+            # Formato Indra: [x0, y0, x1, y1]
+            ancho_e = d["bbox"][2] - d["bbox"][0]
+            altura_e = d["bbox"][3] - d["bbox"][1]
+        elif len(d["bbox"]) == 4:
+            # Formato PaddleOCR: [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]
             xs = [p[0] for p in d["bbox"]]
             ys = [p[1] for p in d["bbox"]]
             ancho_e = max(xs) - min(xs)
@@ -617,8 +574,8 @@ def main(argv):
     salida_dir = _HERE.parent / "recursos" / "salida"
 
     try:
-        img_path = extraer_primera_pagina_como_imagen(pdf_path, salida_dir, dpi)
-        detecciones = ejecutar_paddleocr_json(img_path)
+        # Ejecutar Indra OCR con words=True directamente sobre el PDF
+        detecciones = ejecutar_indra_ocr(pdf_path, dpi=dpi)
     except Exception as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 2

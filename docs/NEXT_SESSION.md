@@ -20,6 +20,15 @@ Continuar la implementación del pipeline OCR y de la extensión Chrome. La fase
   - Inyección por `id` y disparo de `change` en cascada.
 - [x] Baseline riguroso con 16 PDFs (7 mecanografiados + 9 manuscritos) comparados contra `_esperado.json` (`docs/validation/BASELINE_16PDFS.md`).
 - [ ] Analizar resultados del baseline y decidir qué campos requieren mejora de OCR o reglas de post-procesamiento.
+- [ ] Integrar `indra-ocr` como motor de fallback para manuscritos (ver `docs/validation/INDRA_OCR_ANALYSIS.md`): probar `words=True`, anclaje por palabras clave, validación de formato y matching territorial; comparar precisión contra `BASELINE_16PDFS.md` (objetivo: superar 7.3% en manuscritos).
+- [ ] Generar `_esperado.json` reales por cada manuscrito (actualmente son plantillas idénticas de `mecanografiado-001.pdf`) para obtener precisión absoluta fiable en pruebas de OCR de manuscritos.
+- [x] (Completado, resultado negativo) Probar TrOCR handwritten exhaustivamente sobre los 9 manuscritos: `docs/validation/TROCR_HANDWRITTEN_ANALYSIS.md`. TrOCR 2.96% vs PaddleOCR 6.7% — NO mejora, no se integrar.
+- [x] Probar Indra OCR sobre `mecanografiado-001`: 91.3% precisión vs 54.4% de PaddleOCR-json en mecanografiados. Informe en `docs/validation/INDRA_OCR_ANALYSIS.md` (sección 9).
+- [x] Validar Indra OCR sobre los 7 PDFs mecanografiados del baseline: 89.44% precisión global (informe en `docs/validation/INDRA_OCR_MECANOGRAFIADOS_ANALYSIS.md`).
+- [x] Validar Indra OCR sobre los 9 PDFs manuscritos del baseline: 35.27% precisión global (informe en `docs/validation/INDRA_OCR_MANUSCRITOS_ANALYSIS.md`).
+- [x] Probar Indra OCR con `words=True` (bboxes por palabra): viable para pipeline, habilita matching por etiquetas (informe en `docs/validation/INDRA_OCR_WORDS_ANALYSIS.md`).
+- [x] Probar Indra OCR con `words=True` sobre TODOS los 16 PDFs del baseline (informe en `docs/validation/INDRA_OCR_WORDS_TODOS_ANALYSIS.md`). Resultado: precisión idéntica a `words=False`, bboxes disponibles en todos los PDFs para matching posicional.
+- [x] Integrar Indra OCR (con `words=True`) en `scripts/ocr.py` sustituyendo a PaddleOCR-json (informe en `docs/validation/INDRA_OCR_INTEGRATION_ANALYSIS.md`). Resultado: 90.68% (mecanografiados), 38.16% (manuscritos).
 - [ ] (Opcional) Recibir el JSON del mapeo `codAnoAcademico` → año y documentarlo en `FORM_ANALYSIS.md`.
 - [ ] Implementar la extensión Chrome (Opción A: precarga mínima). Ver `CHROME_EXTENSION.md`.
 
@@ -31,19 +40,17 @@ Continuar la implementación del pipeline OCR y de la extensión Chrome. La fase
 
 ## Tareas completadas en esta sesión
 
-- [x] Corregir problemas de asignación de campos en `scripts/ocr.py`:
-    - [x] `parroquia` no debe aceptar provincias (`OURENSE`)
-    - [x] `nome` no debe aceptar tipos de vía (`AVENIDA`)
-    - [x] `lugar` no debe aceptar emails
-- [x] Baseline de PDFs manuscritos (`manuscrito-001`, `manuscrito-002`, `manuscrito-003`):
-    - [x] Ejecutar pipeline con los 3 PDFs manuscritos
-    - [x] Analizar coherencia de campos (formato, etiquetas como valores, fragmentos)
-    - [x] Generar informe `docs/validation/MATCHING_BASELINE_MANUSCRITOS.md`
+- [x] Crear `scripts/probar_trocr_handwritten_todos.py`: prueba exhaustiva de TrOCR handwritten (ONNX) sobre los 911 recortes de PaddleOCR-json de los 9 manuscritos.
+- [x] Ejecutar el script y generar `recursos/salida/trocr_handwritten_todos.json`.
+- [x] Generar `docs/validation/TROCR_HANDWRITTEN_ANALYSIS.md` con informe de análisis y tablas.
+- [x] Actualizar documentación de sesión (HANDOVER.md, PROJECT_STATUS.md, NEXT_SESSION.md, CHANGELOG.md, SESSION-012.md).
+- [x] No modificar `scripts/ocr.py`.
 
 ## Riesgos a vigilar
 
 - Precisión OCR en manuscrito (menos del 30% según estudio externo; tasa de coherencia ~49% medida en sesión 006).
 - Campos críticos no detectados en manuscritos: `dni`, `cp`, `dataNacemento`, `telefono`.
+- Los `_esperado.json` de los manuscritos son plantillas idénticas (no reales), lo que impide medir precisión absoluta fiable por campo.
 - Carga dinámica de los selects del formulario: la extensión debe esperar y disparar `change` en cascada.
 - Duplicados: la UI debe presentarlos como filas separadas con código INE visible.
 - HTTP local: bind solo a `127.0.0.1`, CORS estricto, token compartido.

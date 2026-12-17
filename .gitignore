@@ -47,3 +47,21 @@ recursos/pdfs-exemplo/
 
 
 
+
+# Dependencias y modelos ONNX (grandes, no versionables)
+libs312/
+libs_indra/
+python312-temp/
+recursos/trocr-onnx/
+thulium-onnx/
+trocr-handwritten-onnx/
+trocr-spanish-onnx/
+
+# Dependencias y modelos ONNX (grandes, no versionables)
+libs312/
+libs_indra/
+python312-temp/
+recursos/trocr-onnx/
+thulium-onnx/
+trocr-handwritten-onnx/
+trocr-spanish-onnx/
