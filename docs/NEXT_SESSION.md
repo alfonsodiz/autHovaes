@@ -54,3 +54,12 @@ Continuar la implementación del pipeline OCR y de la extensión Chrome. La fase
 - Carga dinámica de los selects del formulario: la extensión debe esperar y disparar `change` en cascada.
 - Duplicados: la UI debe presentarlos como filas separadas con código INE visible.
 - HTTP local: bind solo a `127.0.0.1`, CORS estricto, token compartido.
+
+## Tareas
+
+- [ ] **Completar `scripts/servidor_ocr.py`** (clase `RequestHandler`, clase `ServidorOCR`, `main()`, CORS, token, timeout, instancia única).
+- [ ] **Actualizar `iniciar_ocr.bat`** para lanzar el servidor HTTP.
+- [ ] **Probar el servidor HTTP** con un cliente simple (curl o script Python).
+- [ ] **Implementar la extensión Chrome** (manifest.json, background.js, content.js).
+- [ ] **Mapeo `codAnoAcademico` → año**.
+- [ ] **Generar `_esperado.json` reales** para los 9 manuscritos.
