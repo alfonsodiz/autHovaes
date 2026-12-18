@@ -176,9 +176,10 @@ LISTO PARA CONTINUAR
 - Conclusión: Indra OCR mejora claramente sobre PaddleOCR-json (+36.28 pp en mecanografiados, +30.86 pp en manuscritos). Viable como motor principal para mecanografiados y fallback para manuscritos.
 
 
-## Notas de sesión 022 (incompleta)
+## Notas de sesión 022 (completada en sesión 023)
 
-- **Servidor HTTP local**: iniciado en `scripts/servidor_ocr.py` pero **incompleto**.
-  - Implementado: imports, funciones de fichero de estado, funciones de socket, carga de Indra OCR, constantes.
-  - **Falta**: clase `RequestHandler` (endpoints `/ocr` y `/status`), clase `ServidorOCR` (timeout, instancia única, cleanup), función `main()`, validación de CORS y token.
-  - **Próximo paso**: completar `scripts/servidor_ocr.py` y `iniciar_ocr.bat` definitivo.
+- **Servidor HTTP local**: completado en `scripts/servidor_ocr.py`:
+  - Implementado: clase `RequestHandler` (endpoints `/ocr` y `/status`), clase `ServidorOCR` (timeout, instancia única, cleanup), función `main()`, validación de CORS y token.
+  - Pruebas superadas: socket, fichero de estado en `%TEMP%` con `{porto, token, pid}`, endpoint `POST /ocr` con JSON, validación de token (401 sin token), CORS estricto, OPTIONS preflight.
+  - `iniciar_ocr.bat` actualizado: lanza el servidor HTTP sin argumentos; con ruta de PDF ejecuta OCR una sola vez.
+  - Informe de validación: `docs/validation/HTTP_LOCAL_ANALYSIS.md`.

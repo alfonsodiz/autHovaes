@@ -73,5 +73,5 @@
 - 23 duplicados de parroquia/lugar requieren desambiguación por el usuario.
 - Licencia del catálogo original no confirmada. Mitigación: catálogo fuera del repo; sustitución a medio plazo por extracto del Nomenclátor.
 - Carga dinámica de los selects del formulario: la extensión debe esperar y disparar `change` en cascada.
-- HTTP local: bind solo a `127.0.0.1`, CORS estricto, token compartido (ver ADR-001).
+- HTTP local: servidor implementado en `scripts/servidor_ocr.py` (RequestHandler, ServidorOCR, main, CORS estricto, token, timeout 30 min, instancia única, fichero de estado en `%TEMP%`). Informe en `docs/validation/HTTP_LOCAL_ANALYSIS.md`.
 - Prueba visual pendiente de los PDFs `solicitude-002` y `solicitude-003`.

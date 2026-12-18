@@ -34,6 +34,43 @@
 - `words=True` habilita matching posicional por bboxes en todos los 16 PDFs, necesario para futuras mejoras.
 - No se modificó el contrato JSON de salida (`DATA_MODEL.md`).
 
+### 2026-12-17 (sesión 023)
+
+#### Added
+- `scripts/servidor_ocr.py`: completo con clase `RequestHandler` (endpoints `/status` GET y `/ocr` POST), clase `ServidorOCR` (ciclo de vida, timeout 30 min, instancia única, fichero de estado en `%TEMP%`, cleanup), y función `main()` con argumentos `--puerto`, `--token`, `--extension-id` y manejo de `KeyboardInterrupt`.
+- `docs/validation/HTTP_LOCAL_ANALYSIS.md`: informe de validación del servidor HTTP local con resultados de pruebas (socket, fichero de estado, endpoint `/ocr`, validación de token, CORS estricto, instancia única, timeout).
+- `docs/sessions/SESSION-023.md`: registro de la sesión 023.
+
+#### Changed
+- `iniciar_ocr.bat`: ahora lanza `scripts/servidor_ocr.py` por defecto (servidor HTTP); con ruta de PDF como argumento ejecuta `scripts/ocr.py` una sola vez. Usa `python312-temp\python.exe` (requerido por `indra_ocr`).
+- `docs/HANDOVER.md`: sesión 022 marcada como completada (servidor HTTP terminado).
+- `docs/PROJECT_STATUS.md`: riesgo de HTTP local actualizado como implementado.
+- `docs/NEXT_SESSION.md`: tareas de servidor HTTP marcadas como completadas; añadidas nuevas tareas sugeridas (extensión Chrome, mapeo `codAnoAcademico`, `_esperado.json` reales).
+
+#### Decisions
+- El servidor usa Python 3.12 (`python312-temp`) porque `indra_ocr` depende de numpy compilado para cp312; el Python Portable 3.14 de `recursos/` no es compatible con esos binarios.
+- El timeout de inactividad (30 min) se implementa con un hilo separado que comprueba cada 60 segundos.
+- La instancia única se verifica tanto por fichero de estado (PID vivo) como por puerto en uso.
+- `servidor_ocr.py` usa solo la biblioteca estándar de Python (`http.server`, `socket`, `threading`), sin dependencias externas.
+
+#### Added
+- `scripts/probar_pipeline_indra_todos.py`: script de prueba del pipeline OCR integrado con Indra OCR (words=True) sobre los 16 PDFs del baseline.
+- `recursos/salida/indra_integrado_todos_resultados.json`: resultados detallados del pipeline integrado (368 campos con valor esperado, 225 correctos, 61.14% precisión global).
+- `docs/validation/INDRA_OCR_INTEGRATION_ANALYSIS.md`: informe de integración con cambios en `scripts/ocr.py`, resultados por PDF, comparación con baseline PaddleOCR-json y comparación con Indra OCR sin integrar.
+
+#### Changed
+- `scripts/ocr.py`: Indra OCR (con `words=True`) sustituye a PaddleOCR-json como motor OCR. Eliminado `subprocess`, `pypdfium2`, `_PADDLE_OCR_JSON`, `ejecutar_paddleocr_json()`, `extraer_primera_pagina_como_imagen()`. Añadido `indra_ocr` import, `ejecutar_indra_ocr()`, adaptación de `centro_bbox()` para formato de bbox de Indra. `main()` usa `ejecutar_indra_ocr()` directamente sobre el PDF.
+- `docs/HANDOVER.md`: añadidas notas de la sesión 021 (integración de Indra OCR en el pipeline, precisión 90.68% / 38.16%).
+- `docs/PROJECT_STATUS.md`: marcada integración de Indra OCR en `scripts/ocr.py` como completada.
+- `docs/NEXT_SESSION.md`: marcada integración de Indra OCR como completada.
+
+#### Decisions
+- Indra OCR (con `words=True`) es el nuevo motor OCR del pipeline, sustituyendo a PaddleOCR-json.
+- Para mecanografiados: motor principal (90.68% vs 54.4% de PaddleOCR-json, +36.28 pp).
+- Para manuscritos: motor de fallback (38.16% vs 7.3% de PaddleOCR-json, +30.86 pp).
+- `words=True` habilita matching posicional por bboxes en todos los 16 PDFs, necesario para futuras mejoras.
+- No se modificó el contrato JSON de salida (`DATA_MODEL.md`).
+
 ### 2026-12-16 (sesión 020)
 
 #### Added
