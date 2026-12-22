@@ -34,6 +34,53 @@
 - `words=True` habilita matching posicional por bboxes en todos los 16 PDFs, necesario para futuras mejoras.
 - No se modificó el contrato JSON de salida (`DATA_MODEL.md`).
 
+### 2026-12-21 (sesión 026)
+
+#### Added
+- `scripts/ocr.py`: `ETIQUETAS` ampliada con ~50 variantes en gallego/castellano (nome, primeiroApelido, dni, tipoVia, nomeVia, cp, concello, telefonoMovil, correo, dataNacemento, sexo, paisTitulo, anoAcademico, etc.).
+- `scripts/ocr.py`: restricciones geométricas relajadas (valor debajo: `dy < 6*altura_e`; valor a la derecha: nueva búsqueda).
+- `scripts/ocr.py`: `es_valor_valido()` más permisivo (cp≥5 dígitos, dni≥7 dígitos+letra, dataNacemento=8 dígitos, teléfono≥9 dígitos, provincia rechaza 5 dígitos).
+- `scripts/ocr.py`: nueva función `aplicar_matching_territorial_mejorado()` con inferencia de provincia del CP, matching de provincias por proximidad (Levenshtein ≥0.50), filtrado jerárquico (concello→localidad→lugar), casos especiales CP (32001-32004, 23005 → Ourense).
+- `scripts/ocr.py`: constantes `PROVINCIAS_GALICIA`, `CODIGO_A_PROVINCIA`, `CP_ESPECIALES`.
+- `extension/content.js`: `setearSelect()` actualiza `<input>` visible (`*_input`) con texto de la opción.
+- `extension/content.js`: nueva función `setearCombobox(idSelect, valor, textoVisible)`.
+- `extension/content.js`: `precargarTerritorial()` usa `setearCombobox` con `campo.nome`.
+- `extension/content.js`: `ejecutarPrecarga()` copia `matching.*.nome` a `campos.*.nome`.
+- `docs/validation/MATCHING_IMPROVEMENT_ANALYSIS.md`: informe de mejoras de matching y pruebas.
+- `docs/sessions/SESSION-026.md`: registro de la sesión 026.
+
+#### Changed
+- `scripts/ocr.py`: `main()` usa `aplicar_matching_territorial_mejorado()` en lugar de `aplicar_matching_territorial()`.
+- `docs/HANDOVER.md`: matching mejorado (~54% campos vs ~27% antes) y matching territorial mejorado documentados.
+- `docs/PROJECT_STATUS.md`: mejora matching por etiquetas, matching territorial y comboboxes marcados como completados.
+- `docs/NEXT_SESSION.md`: tareas actualizadas (probar extensión contra formulario real, mapeo codAnoAcademico, etc.).
+
+#### Decisions
+- Mejora de matching: 14/26 campos detectados (~54%) vs 7/26 antes (~27%) en PDF de prueba.
+- Provincia inferida del CP (prefijos 15, 27, 32, 36) con código INE correcto.
+- Concello con código INE mediante matching filtrado por provincia.
+- Comboboxes: input visible (`*_input`) se actualiza junto con el select.
+
+### 2026-12-21 (sesión 025)
+
+#### Added
+- `extension/manifest.json`: manifiesto MV3 con permisos `activeTab`, `scripting`, `storage`; `host_permissions` para `edu.xunta.gal` y `127.0.0.1`; service worker `background.js`; content script `content.js` en `https://www.edu.xunta.gal/hovaes/*`; acción con `popup.html`.
+- `extension/background.js`: service worker que gestiona configuración (puerto, token) en `chrome.storage.local`, hace `fetch()` al servidor HTTP local (`/status` y `/ocr` con token `X-Auth-Token`), y reenvía mensajes entre popup y content script.
+- `extension/content.js`: content script que detecta `#formularioHomologacion`, recibe el JSON del OCR, precarga campos por `id` con orden provincia→concello→localidad→lugar→resto, espera carga dinámica de selects y dispara `change` en cascada, y muestra un panel flotante resumen opcional.
+- `extension/popup.html` + `extension/popup.js`: UI para configurar puerto/token, probar conexión, cargar JSON desde archivo, ejecutar OCR vía HTTP local y enviar JSON al formulario.
+- `docs/validation/CHROME_EXTENSION_ANALYSIS.md`: informe de validación de la extensión Chrome/Edge (Opción A).
+- `docs/sessions/SESSION-024.md`: registro de la sesión 024.
+
+#### Changed
+- `docs/HANDOVER.md`: extensión Chrome marcada como implementada (Opción A: precarga mínima); próxima acción actualizada a prueba contra el formulario real.
+- `docs/PROJECT_STATUS.md`: extensión Chrome marcada como completada (`[x]`).
+- `docs/NEXT_SESSION.md`: implementación de la extensión Chrome marcada como completada; tareas sugeridas actualizadas (probar contra formulario real).
+
+#### Decisions
+- La extensión usa `chrome.storage.local` para puerto/token (el service worker no puede leer `%TEMP%\\authovaes-ocr.json` directamente).
+- El panel flotante es opcional y se puede cerrar; cumple el espíritu de "no UI intrusiva" de la Opción A.
+- La extensión nunca envía el formulario (pre-relleno asistido, revisión manual del usuario).
+
 ### 2026-12-17 (sesión 023)
 
 #### Added

@@ -17,14 +17,16 @@ Caracteristicas:
 
 Endpoints:
   - GET  /status : devuelve estado del servidor.
-  - POST /ocr    : recibe {pdf_path}, ejecuta el pipeline OCR,
+  - POST /ocr    : recibe {pdf_path, dpi?, debug?, output_dir?}, ejecuta el pipeline OCR,
                    devuelve JSON segun DATA_MODEL.md.
+                   Si debug=true, incluye p1_png_base64 y bboxes_png_base64 en la respuesta.
 
 Uso:
     python scripts/servidor_ocr.py [--puerto N] [--token TOKEN] [--extension-id ID]
 """
 
 import argparse
+import base64
 import io
 import json
 import os
@@ -216,13 +218,29 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._send_error_json(400, {"error": "Cuerpo JSON invalido"}, origin=origin)
                 return
             pdf_path = payload.get("pdf_path")
-            if not pdf_path:
-                self._send_error_json(400, {"error": "Falta pdf_path en el cuerpo"}, origin=origin)
+            pdf_base64 = payload.get("pdf_base64")
+            if not pdf_path and not pdf_base64:
+                self._send_error_json(400, {"error": "Falta pdf_path o pdf_base64 en el cuerpo"}, origin=origin)
                 return
             dpi = int(payload.get("dpi", 300))
+            debug = bool(payload.get("debug", False))
+            output_dir = payload.get("output_dir", None)
+
+            # Si se proporciona pdf_base64, decodificarlo a un fichero temporal
+            if pdf_base64 and not pdf_path:
+                import tempfile
+                try:
+                    pdf_bytes = base64.b64decode(pdf_base64)
+                    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False, dir=str(_HERE.parent / "recursos" / "salida"))
+                    tmp.write(pdf_bytes)
+                    tmp.close()
+                    pdf_path = tmp.name
+                except Exception as e:
+                    self._send_error_json(400, {"error": f"Error decodificando pdf_base64: {e}"}, origin=origin)
+                    return
             self.server.touch()
             try:
-                resultado = _ejecutar_ocr_pipeline(pdf_path, dpi)
+                resultado = _ejecutar_ocr_pipeline(pdf_path, dpi, debug=debug, output_dir=output_dir)
                 if resultado["ok"]:
                     self._send_json(200, resultado["data"], origin=origin)
                 else:
@@ -233,19 +251,27 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._send_error_json(404, {"error": "Endpoint no encontrado"}, origin=origin)
 
 
-def _ejecutar_ocr_pipeline(pdf_path, dpi=300):
+def _ejecutar_ocr_pipeline(pdf_path, dpi=300, debug=False, output_dir=None):
     """
     Ejecuta el pipeline OCR (ocr.main) capturando stdout y devolviendo un dict.
+    Si debug=True, añade --debug y --output-dir al comando y lee los ficheros
+    generados para incluirlos en base64 en la respuesta.
     """
     pdf = Path(pdf_path)
     if not pdf.exists():
         return {"ok": False, "error": f"PDF no encontrado: {pdf_path}"}
 
+    cmd = ["servidor_ocr.py", str(pdf), str(dpi)]
+    if debug:
+        cmd += ["--debug"]
+        if output_dir:
+            cmd += ["--output-dir", str(output_dir)]
+
     old_stdout = sys.stdout
     captured = io.StringIO()
     sys.stdout = captured
     try:
-        rc = ocr.main(["servidor_ocr.py", str(pdf), str(dpi)])
+        rc = ocr.main(cmd)
     finally:
         sys.stdout = old_stdout
 
@@ -257,6 +283,30 @@ def _ejecutar_ocr_pipeline(pdf_path, dpi=300):
         data = json.loads(output)
     except json.JSONDecodeError:
         return {"ok": False, "error": f"Salida del pipeline no es JSON valido: {output[:500]}"}
+
+    # Si debug, leer los ficheros generados y incluirlos en base64
+    if debug:
+        try:
+            nombre_base = pdf.stem
+            pdf_dir = pdf.parent
+            if output_dir:
+                pdf_dir = Path(output_dir)
+
+            ruta_p1 = pdf_dir / f"{nombre_base}_p1.png"
+            ruta_bboxes = pdf_dir / f"{nombre_base}_bboxes.png"
+            ruta_json = pdf_dir / f"{nombre_base}_debug.json"
+
+            if ruta_p1.exists():
+                with open(ruta_p1, "rb") as f:
+                    data["p1_png_base64"] = base64.b64encode(f.read()).decode("utf-8")
+            if ruta_bboxes.exists():
+                with open(ruta_bboxes, "rb") as f:
+                    data["bboxes_png_base64"] = base64.b64encode(f.read()).decode("utf-8")
+            if ruta_json.exists():
+                with open(ruta_json, "r", encoding="utf-8") as f:
+                    data["debug_json_full"] = json.load(f)
+        except Exception as e:
+            data["debug_error"] = f"Error leyendo ficheros de depuración: {e}"
 
     return {"ok": True, "data": data}
 

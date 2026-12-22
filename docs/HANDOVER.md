@@ -2,7 +2,7 @@
 
 ## Situación actual
 
-Implementación activa. Fase de arquitectura cerrada (ADR-001, ADR-002, ADR-003). Pipeline OCR completo funcionando: PDF → imagen (pypdfium2) → OCR (PaddleOCR-json) → matching por palabras clave → matching territorial (Levenshtein + validación por prefijo INE sobre el catálogo de Galicia, umbral de corrección 0.80) → JSON en UTF-8 sin BOM. La extensión Chrome aún no está implementada.
+Implementación activa. Fase de arquitectura cerrada (ADR-001, ADR-002, ADR-003). Pipeline OCR completo funcionando: PDF → imagen (pypdfium2) → OCR (PaddleOCR-json) → matching por palabras clave → matching territorial (Levenshtein + validación por prefijo INE sobre el catálogo de Galicia, umbral de corrección 0.80) → JSON en UTF-8 sin BOM. Extensión Chrome implementada (Opción A: precarga mínima) en `extension/`.
 
 ## Último trabajo realizado
 
@@ -24,18 +24,21 @@ Implementación activa. Fase de arquitectura cerrada (ADR-001, ADR-002, ADR-003)
 
 ## Problemas abiertos
 
-- Extensión Chrome (`manifest.json`, `background.js`, `content.js`) — precarga por `codigo`, espera de carga dinámica y `change` en cascada.
+- Extensión Chrome (`manifest.json`, `background.js`, `content.js`, `popup.html`) — implementada (Opción A: precarga mínima) + modo de depuración + precarga de comboboxes (select + input visible). Pendiente: prueba real contra el formulario ED434A de la Xunta de Galicia.
 - Baseline con PDFs reales (`OCR_VALIDATION.md`).
 - Mapeo `codAnoAcademico` → año (pendiente de recibir el JSON del formulario).
 - Prueba visual de los PDFs `solicitude-002` y `solicitude-003`.
 - Licencias (proyecto y catálogo original de Hovaes).
+- Matching por etiquetas mejorado: ~54% de campos detectados (14 de 26) vs ~27% antes (7 de 26). Ver `docs/validation/MATCHING_IMPROVEMENT_ANALYSIS.md`.
+- Matching territorial mejorado: provincia inferida del CP con código INE, concello con código INE mediante matching filtrado.
 
 ## Próxima acción recomendada
 
 Continuar la implementación:
-1. Extensión Chrome.
-2. Baseline con PDFs reales.
-3. Mapeo `codAnoAcademico` → año.
+1. Probar la extensión Chrome contra el formulario ED434A real (modo desarrollador).
+2. Mejorar matching por etiquetas (ampliar ETIQUETAS, relajar geometría, relajar validación de formato).
+3. Baseline con PDFs reales.
+4. Mapeo `codAnoAcademico` → año.
 
 ## Estado
 

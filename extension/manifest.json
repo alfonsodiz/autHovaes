@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "autHovaes - Precarga ED434A",
+  "version": "1.0",
+  "description": "Precarga los valores del pipeline OCR en el formulario ED434A de la Xunta de Galicia (pre-relleno asistido, no envía el formulario)",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://www.edu.xunta.gal/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.edu.xunta.gal/hovaes/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "autHovaes - Precarga ED434A"
+  }
+}

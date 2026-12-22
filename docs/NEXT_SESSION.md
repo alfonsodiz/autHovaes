@@ -60,15 +60,14 @@ Continuar la implementación del pipeline OCR y de la extensión Chrome. La fase
 - [x] **Completar `scripts/servidor_ocr.py`** (clase `RequestHandler`, clase `ServidorOCR`, `main()`, CORS, token, timeout, instancia única).
 - [x] **Actualizar `iniciar_ocr.bat`** para lanzar el servidor HTTP.
 - [x] **Probar el servidor HTTP** con un cliente simple (curl o script Python): socket, fichero de estado, endpoint, token, instancia única — todos OK (informe en `docs/validation/HTTP_LOCAL_ANALYSIS.md`).
-- [ ] **Implementar la extensión Chrome** (manifest.json, background.js, content.js).
+- [x] **Implementar la extensión Chrome** (manifest.json, background.js, content.js, popup.html) — Opción A: precarga mínima. Informe en `docs/validation/CHROME_EXTENSION_ANALYSIS.md`. Pendiente: prueba real contra el formulario ED434A.
 - [ ] **Mapeo `codAnoAcademico` → año**.
 - [ ] **Generar `_esperado.json` reales** para los 9 manuscritos.
 
 ## Nuevas tareas sugeridas para la siguiente sesión
 
-1. Implementar la extensión Chrome (Opción A: precarga mínima). Ver `CHROME_EXTENSION.md`.
-   - Lectura del fichero de estado en `%TEMP%`.
-   - `fetch()` al puerto efímero con `X-Auth-Token`.
-   - Espera de carga dinámica de los selects y disparo de `change` en cascada.
+1. Probar la extensión Chrome contra el formulario ED434A real (modo desarrollador en Chrome/Edge), validando precarga de comboboxes con `<input>` visible.
 2. Recibir el JSON del mapeo `codAnoAcademico` → año y documentarlo en `FORM_ANALYSIS.md`.
 3. Generar `_esperado.json` reales por cada manuscrito para mediciones de precisión absoluta fiables.
+4. Considerar matching posicional por bboxes para campos que no tienen etiqueta clara.
+5. Validar el pipeline con más PDFs reales para medir precisión estadística.

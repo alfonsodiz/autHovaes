@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>autHovaes — Precarga ED434A</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    width: 420px;
+    padding: 16px;
+    margin: 0;
+    color: #333;
+  }
+  h1 { font-size: 15px; margin: 0 0 12px 0; color: #1a5276; }
+  .seccion { margin-bottom: 14px; border-bottom: 1px solid #e8e8e8; padding-bottom: 10px; }
+  .seccion:last-child { border-bottom: none; }
+  label { display: block; font-size: 12px; margin-bottom: 4px; font-weight: bold; color: #555; }
+  input[type="text"], input[type="file"] {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  input[type="text"]:focus { outline: none; border-color: #1a5276; }
+  button {
+    width: 100%;
+    padding: 8px 12px;
+    background: #1a5276;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #14486b; }
+  button:disabled { background: #95a5a6; cursor: not-allowed; }
+  .fila { display: flex; gap: 8px; margin-bottom: 8px; }
+  .fila input[type="text"] { flex: 1; margin-bottom: 0; }
+  .estado { margin-top: 8px; padding: 6px; border-radius: 4px; font-size: 12px; display: none; }
+  .estado.ok { background: #e8f5e9; color: #1b5e20; border: 1px solid #2e7d32; display: block; }
+  .estado.err { background: #fdecea; color: #c62828; border: 1px solid #c62828; display: block; }
+  .estado.info { background: #e3f2fd; color: #1565c0; border: 1px solid #1565c0; display: block; }
+  .pista { font-size: 11px; color: #888; margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<h1>autHovaes — Precarga ED434A</h1>
+
+<div class="seccion">
+  <label for="puerto">Puerto del servidor HTTP local</label>
+  <input type="text" id="puerto" placeholder="p. ej. 51869">
+
+  <label for="token">Token compartido (X-Auth-Token)</label>
+  <input type="text" id="token" placeholder="token generado por el servidor">
+
+  <div class="fila">
+    <button id="btnGuardar">Guardar configuración</button>
+  </div>
+  <button id="btnProbar">Probar conexión al servidor</button>
+  <div id="estadoConexion" class="estado"></div>
+</div>
+
+<div class="seccion">
+  <label>Seleccionar JSON de precarga</label>
+  <p class="pista">Opción A: carga un archivo JSON generado por el pipeline OCR (DATA_MODEL.md). Los valores se precargarán en el formulario ED434A de la pestaña activa.</p>
+  <input type="file" id="archivoJson" accept=".json">
+  <button id="btnCargarJson">Cargar JSON seleccionado</button>
+  <div id="estadoJson" class="estado"></div>
+</div>
+
+<div class="seccion">
+  <label>Ejecutar OCR sobre un PDF (vía HTTP local)</label>
+  <p class="pista">Envía la ruta del PDF al servidor para que ejecute el pipeline OCR y devuelva el JSON. La ruta debe ser accesible desde el proceso Python.</p>
+  <input type="text" id="pdfPath" placeholder="p. ej. C:\autHovaes\recursos\pdfs-exemplo\mecanografiados\mecanografiado-001.pdf">
+  <button id="btnEjecutarOCR">Ejecutar OCR y precargar</button>
+  <div id="estadoOCR" class="estado"></div>
+</div>
+
+<div class="seccion">
+  <label>Modo de depuración OCR (seleccionar PDF local)</label>
+  <p class="pista">Selecciona un PDF local. La extensión lo enviará al servidor para ejecutar el pipeline OCR en modo depuración y guardará la imagen de la primera página, la imagen con cajas (etiquetas=rojo, valores=azul) y el JSON completo.</p>
+  <input type="file" id="archivoPdf" accept=".pdf">
+  <button id="btnDebugPDF">Ejecutar OCR + Depuración</button>
+  <div id="estadoDebug" class="estado"></div>
+</div>
+
+<div class="seccion">
+  <p class="pista"><b>Notas:</b><br>
+  1. Primero arranca el servidor con <code>iniciar_ocr.bat</code>.<br>
+  2. Abre el formulario ED434A en la pestaña activa.<br>
+  3. Haz clic en "Cargar JSON seleccionado" o "Ejecutar OCR y precargar".<br>
+  4. La extensión nunca envía el formulario; tú revisas y envías manualmente.
+  </p>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 @echo off
 REM Lanza el servidor HTTP local del pipeline OCR (ADR-001).
-REM Uso: iniciar_ocr.bat                 -> arranca el servidor HTTP en 127.0.0.1:<puerto efímero>
+REM Uso: iniciar_ocr.bat                 -> arranca el servidor HTTP en 127.0.0.1:<puerto efimero>
 REM      iniciar_ocr.bat <ruta_al_pdf>   -> ejecucion unica del pipeline OCR sobre el PDF
 
 setlocal
@@ -16,7 +16,7 @@ if not exist "%PYTHON%" (
 
 if "%~1"=="" (
     REM Arrancar el servidor HTTP local
-    echo Arrancando servidor HTTP OCR (ADR-001)...
+    echo Arrancando servidor HTTP OCR
     "%PYTHON%" "%SCRIPT_DIR%scripts\servidor_ocr.py"
     exit /b %ERRORLEVEL%
 ) else (

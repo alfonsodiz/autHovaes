@@ -6,13 +6,17 @@ Pipeline OCR con matching por palabras clave y matching territorial.
 Fase actual: PDF -> imagen -> OCR -> matching por etiquetas -> matching territorial -> JSON.
 
 Uso:
-    python scripts/ocr.py <ruta_al_pdf> [dpi]
+    python scripts/ocr.py <ruta_al_pdf> [dpi] [--debug] [--output-dir <dir>]
 
 Salida:
     - Imprime por stdout un JSON con el contrato de DATA_MODEL.md.
-    - Guarda la imagen en recursos/salida/<nombre_pdf>_p1.png
+    - Si --debug está activo, genera:
+        * <nombre>_p1.png: imagen de la primera hoja del PDF.
+        * <nombre>_bboxes.png: imagen con cajas de etiquetas (rojo) y valores (azul).
+        * <nombre>_debug.json: JSON completo guardado en fichero.
 """
 
+import argparse
 import json
 import math
 import re
@@ -26,6 +30,9 @@ if str(_LIBS_INDRA) not in sys.path:
     sys.path.insert(0, str(_LIBS_INDRA))
 
 import indra_ocr  # noqa: E402
+import pypdfium2 as pdfium  # noqa: E402
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 
 _CATALOGO_PATH = _HERE.parent / "recursos" / "catalogo-hovaes-lugares-galicia-completo.json"
 
@@ -89,53 +96,109 @@ def centro_bbox(bbox):
 # ---------------------------------------------------------------------------
 
 ETIQUETAS = [
+    # Nome / apellidos
     ("nome", "nome", 1),
     ("nombre", "nome", 1),
+    ("nome do solicitante", "nome", 1),
+    ("nombre del solicitante", "nome", 1),
     ("primeiro apelido", "primeiroApelido", 2),
     ("primer apellido", "primeiroApelido", 2),
+    ("apelido 1", "primeiroApelido", 2),
+    ("apellido 1", "primeiroApelido", 2),
     ("segundo apelido", "segundoApelido", 2),
     ("segundo apellido", "segundoApelido", 2),
+    ("apelido 2", "segundoApelido", 2),
+    ("apellido 2", "segundoApelido", 2),
+    # DNI / tipo de documento
     ("nif pasaporte", "dni", 1),
     ("nif", "dni", 1),
     ("dni", "dni", 1),
+    ("nie", "dni", 1),
+    ("cif", "dni", 1),
+    ("tipo de documento", "dni", 1),
+    ("tipo dni", "dni", 1),
+    ("tipo nie", "dni", 1),
+    # Tipo de vía
     ("tipo de via", "tipoVia", 2),
+    ("tipovia", "tipoVia", 2),
+    ("tipo via", "tipoVia", 2),
+    # Nome da vía / calle
     ("nome da via", "nomeVia", 2),
     ("nombre de la via", "nomeVia", 2),
+    ("calle", "nomeVia", 2),
+    ("nombre calle", "nomeVia", 2),
+    # Numero
     ("numero", "numero", 2),
+    ("número", "numero", 2),
+    ("nº", "numero", 2),
+    ("num", "numero", 2),
+    # Bloque / andar / porta
     ("bloque", "bloque", 2),
     ("andar", "andar", 2),
     ("piso", "andar", 2),
     ("porta", "porta", 2),
     ("puerta", "porta", 2),
+    # Parroquia / lugar
     ("parroquia", "parroquia", 2),
     ("lugar", "lugar", 2),
+    # CP
     ("cp", "cp", 2),
     ("codigo postal", "cp", 2),
+    ("código postal", "cp", 2),
+    ("cod postal", "cp", 2),
+    ("codpos", "cp", 2),
+    # Provincia
     ("provincia", "provincia", 2),
+    # Concello
     ("concello", "concello", 2),
     ("ayuntamiento", "concello", 2),
+    ("municipio", "concello", 2),
+    # Localidade / localidad
     ("localidade", "localidade", 2),
     ("localidad", "localidade", 2),
+    # Telefonos
     ("telefono", "telefono", 1),
+    ("teléfono", "telefono", 1),
+    ("tel", "telefono", 1),
     ("telefono mobil", "telefonoMovil", 2),
     ("telefono movil", "telefonoMovil", 2),
+    ("teléfono móvil", "telefonoMovil", 2),
+    ("movil", "telefonoMovil", 2),
+    ("móvil", "telefonoMovil", 2),
+    # Correo
     ("correo electronico", "correo", 2),
+    ("correo electrónico", "correo", 2),
+    ("email", "correo", 2),
+    ("e-mail", "correo", 2),
+    # Data de nacemento
     ("data de nacemento", "dataNacemento", 1),
     ("fecha de nacimiento", "dataNacemento", 1),
+    ("nacimiento", "dataNacemento", 1),
+    ("fecha nac", "dataNacemento", 1),
+    # Sexo / xenero
     ("sexo", "sexo", 1),
     ("xenero", "sexo", 1),
     ("genero", "sexo", 1),
+    ("género", "sexo", 1),
     ("feminino", None, 0),
     ("femenino", None, 0),
     ("masculino", None, 0),
+    # Representante
     ("nome razon social", "nomeRepresentante", 1),
     ("nombre razon social", "nomeRepresentante", 1),
+    ("nome do representante", "nomeRepresentante", 1),
+    ("nombre del representante", "nomeRepresentante", 1),
+    # Título extranjero / país / centro
     ("nome do titulo e ou estudos no sistema educativo estranxeiro", "tituloEstranxeiro", 1),
     ("nombre del titulo y o estudios en el sistema educativo extranjero", "tituloEstranxeiro", 1),
     ("pais", "paisTitulo", 2),
+    ("país", "paisTitulo", 2),
     ("nome do centro", "nomeCentro", 1),
     ("nombre del centro", "nomeCentro", 1),
+    # Ano academico
     ("ano academico", "anoAcademico", 1),
+    ("año académico", "anoAcademico", 1),
+    # Exames oficiais
     ("exames oficiais superados", "examesOficiais", 1),
     ("examenes oficiales superados", "examesOficiais", 1),
 ]
@@ -320,6 +383,243 @@ def aplicar_matching_territorial(campos, detecciones):
 
 
 # ---------------------------------------------------------------------------
+# Matching territorial mejorado
+# ---------------------------------------------------------------------------
+
+PROVINCIAS_GALICIA = {
+    "coruna (a)": "15",
+    "lugo": "27",
+    "ourense": "32",
+    "pontevedra": "36",
+}
+
+# Mapeo codigo de provincia -> nombre en el catalogo
+CODIGO_A_PROVINCIA = {
+    "15": "Coruña (A)",
+    "27": "Lugo",
+    "32": "Ourense",
+    "36": "Pontevedra",
+}
+
+CP_ESPECIALES = {
+    "32001": ("32", "32054", "3205400"),
+    "32002": ("32", "32054", "3205400"),
+    "32003": ("32", "32054", "3205400"),
+    "32004": ("32", "32054", "3205400"),
+    "23005": ("32", "32054", "3205400"),
+}
+
+
+def inferir_provincia_por_cp(cp_valor):
+    if not cp_valor:
+        return None, None
+    digitos = re.sub(r"\D", "", cp_valor)
+    if len(digitos) >= 2:
+        prefijo = digitos[:2]
+        for nombre, codigo in PROVINCIAS_GALICIA.items():
+            if codigo == prefijo:
+                return codigo, nombre.title()
+    return None, None
+
+
+def buscar_provincia_por_proximidad(texto_ocr):
+    texto_norm = normalizar(texto_ocr)
+    if not texto_norm:
+        return None, None, 0.0
+    mejor_nombre = None
+    mejor_codigo = None
+    mejor_score = 0.0
+    for nombre, codigo in PROVINCIAS_GALICIA.items():
+        score = similitud(texto_norm, normalizar(nombre))
+        if score > mejor_score and score >= 0.50:
+            mejor_score = score
+            mejor_nombre = nombre.title()
+            mejor_codigo = codigo
+    return mejor_codigo, mejor_nombre, mejor_score
+
+
+def buscar_concello_filtrado(texto_ocr, catalogo, codigo_provincia=None):
+    texto_norm = normalizar(texto_ocr)
+    if not texto_norm:
+        return []
+    candidatos = []
+    for prov_nombre, concellos in catalogo.items():
+        if codigo_provincia:
+            nombre_esperado = CODIGO_A_PROVINCIA.get(codigo_provincia, "")
+            if nombre_esperado and prov_nombre != nombre_esperado:
+                continue
+        for nome_concello, datos in concellos.items():
+            score = similitud(texto_norm, normalizar(nome_concello))
+            if score >= 0.70:
+                candidatos.append({
+                    "codigo": datos.get("codigo", ""),
+                    "nome": nome_concello,
+                    "score": score,
+                    "provincia": prov_nombre,
+                })
+    candidatos.sort(key=lambda x: -x["score"])
+    return candidatos[:5]
+
+
+def buscar_localidade_filtrada(texto_ocr, catalogo, codigo_concello):
+    texto_norm = normalizar(texto_ocr)
+    if not texto_norm or not codigo_concello:
+        return []
+    candidatos = []
+    for prov_nombre, concellos in catalogo.items():
+        for nome_concello, datos in concellos.items():
+            if datos.get("codigo") != codigo_concello:
+                continue
+            for nome_loc, loc_datos in datos.get("localidades", {}).items():
+                score = similitud(texto_norm, normalizar(nome_loc))
+                if score >= 0.75:
+                    candidatos.append({
+                        "codigo": loc_datos.get("codigo", ""),
+                        "nome": nome_loc,
+                        "score": score,
+                    })
+    candidatos.sort(key=lambda x: -x["score"])
+    return candidatos[:5]
+
+
+def buscar_lugar_filtrado(texto_ocr, catalogo, codigo_localidad):
+    texto_norm = normalizar(texto_ocr)
+    if not texto_norm or not codigo_localidad:
+        return []
+    candidatos = []
+    for prov_nombre, concellos in catalogo.items():
+        for nome_concello, datos in concellos.items():
+            for nome_loc, loc_datos in datos.get("localidades", {}).items():
+                if loc_datos.get("codigo") != codigo_localidad:
+                    continue
+                for lugar in loc_datos.get("lugares", []):
+                    score = similitud(texto_norm, normalizar(lugar.get("nome", "")))
+                    if score >= 0.80:
+                        candidatos.append({
+                            "codigo": lugar.get("codigo", ""),
+                            "nome": lugar.get("nome", ""),
+                            "score": score,
+                        })
+    candidatos.sort(key=lambda x: -x["score"])
+    return candidatos
+
+
+def aplicar_matching_territorial_mejorado(campos, detecciones):
+    catalogo = cargar_catalogo()
+    cp_valor = campos.get("cp", {}).get("value") or campos.get("cp", {}).get("raw_text", "")
+    cp_digitos = re.sub(r"\D", "", cp_valor)
+    if cp_digitos in CP_ESPECIALES:
+        cod_prov, cod_concello, cod_localidad = CP_ESPECIALES[cp_digitos]
+        nombre_prov = None
+        nombre_concello = None
+        nombre_localidad = None
+        for prov_nombre, concellos in catalogo.items():
+            for conc_nombre, conc_datos in concellos.items():
+                if conc_datos.get("codigo") == cod_concello:
+                    nombre_concello = conc_nombre
+                    nombre_prov = prov_nombre.title()
+                    for loc_nombre, loc_datos in conc_datos.get("localidades", {}).items():
+                        if loc_datos.get("codigo") == cod_localidad:
+                            nombre_localidad = loc_nombre
+                            break
+                    break
+            if nombre_concello:
+                break
+        if "provincia" not in campos or not campos["provincia"].get("value"):
+            campos["provincia"] = {
+                "value": nombre_prov or "Ourense",
+                "codigo_ine": cod_prov,
+                "match_score": 1.0,
+                "status": "review",
+            }
+        if "concello" not in campos or not campos["concello"].get("value"):
+            campos["concello"] = {
+                "value": nombre_concello or "Ourense",
+                "codigo_ine": cod_concello,
+                "match_score": 1.0,
+                "status": "review",
+            }
+        if "localidade" not in campos or not campos["localidade"].get("value"):
+            campos["localidade"] = {
+                "value": nombre_localidad or "Ourense",
+                "codigo_ine": cod_localidad,
+                "match_score": 1.0,
+                "status": "review",
+            }
+    if ("provincia" not in campos or not campos["provincia"].get("value")):
+        if cp_digitos and len(cp_digitos) >= 2:
+            cod_prov, nom_prov = inferir_provincia_por_cp(cp_digitos)
+            if cod_prov:
+                campos["provincia"] = {
+                    "value": nom_prov,
+                    "codigo_ine": cod_prov,
+                    "match_score": 1.0,
+                    "status": "review",
+                    "_inferido_cp": True,
+                }
+    if "provincia" in campos and campos["provincia"].get("raw_text") and not campos["provincia"].get("value"):
+        texto_prov = campos["provincia"].get("raw_text") or campos["provincia"].get("value", "")
+        cod_prov, nom_prov, score = buscar_provincia_por_proximidad(texto_prov)
+        if cod_prov and score >= 0.50:
+            campos["provincia"] = {
+                "value": nom_prov,
+                "codigo_ine": cod_prov,
+                "match_score": score,
+                "status": "review",
+            }
+
+    # --- Paso 3: Matching de concello filtrado por provincia ---
+    if "concello" in campos and campos["concello"].get("raw_text"):
+        texto_concello = campos["concello"].get("raw_text") or campos["concello"].get("value", "")
+        codigo_provincia = None
+        if "provincia" in campos and campos["provincia"].get("codigo_ine"):
+            codigo_provincia = campos["provincia"]["codigo_ine"]
+        candidatos_concello = buscar_concello_filtrado(texto_concello, catalogo, codigo_provincia)
+        if candidatos_concello:
+            mejor = candidatos_concello[0]
+            umbral = 0.75 if codigo_provincia else 0.80
+            if mejor["score"] >= umbral:
+                campos["concello"]["value"] = mejor["nome"]
+                campos["concello"]["codigo_ine"] = mejor["codigo"]
+                campos["concello"]["match_score"] = mejor["score"]
+                if "provincia" not in campos or not campos["provincia"].get("value"):
+                    cod_prov_derivada = mejor["codigo"][:2] if len(mejor["codigo"]) >= 2 else ""
+                    nom_prov_derivada = mejor.get("provincia", "")
+                    if cod_prov_derivada:
+                        campos["provincia"] = {
+                            "value": nom_prov_derivada,
+                            "codigo_ine": cod_prov_derivada,
+                            "match_score": 1.0,
+                            "status": "review",
+                            "_derivada_concello": True,
+                        }
+
+    # --- Paso 4: Matching de localidad filtrado por concello ---
+    if "localidade" in campos and campos["localidade"].get("raw_text"):
+        texto_loc = campos["localidade"].get("raw_text") or campos["localidade"].get("value", "")
+        codigo_concello = campos.get("concello", {}).get("codigo_ine", "")
+        if codigo_concello:
+            candidatos_loc = buscar_localidade_filtrada(texto_loc, catalogo, codigo_concello)
+            if candidatos_loc and candidatos_loc[0]["score"] >= 0.75:
+                campos["localidade"]["value"] = candidatos_loc[0]["nome"]
+                campos["localidade"]["codigo_ine"] = candidatos_loc[0]["codigo"]
+                campos["localidade"]["match_score"] = candidatos_loc[0]["score"]
+
+    # --- Paso 5: Matching de lugar filtrado por localidad ---
+    if "lugar" in campos and campos["lugar"].get("raw_text"):
+        texto_lugar = campos["lugar"].get("raw_text") or campos["lugar"].get("value", "")
+        codigo_localidad = campos.get("localidade", {}).get("codigo_ine", "")
+        if codigo_localidad:
+            candidatos_lugar = buscar_lugar_filtrado(texto_lugar, catalogo, codigo_localidad)
+            if candidatos_lugar and candidatos_lugar[0]["score"] >= 0.80:
+                campos["lugar"]["value"] = candidatos_lugar[0]["nome"]
+                campos["lugar"]["codigo_ine"] = candidatos_lugar[0]["codigo"]
+                campos["lugar"]["match_score"] = candidatos_lugar[0]["score"]
+
+    return campos
+
+
+# ---------------------------------------------------------------------------
 # OCR con Indra OCR (words=True)
 # ---------------------------------------------------------------------------
 
@@ -363,21 +663,37 @@ def es_valor_valido(campo, valor):
         return False
     valor = valor.strip()
     if campo == "cp":
-        return bool(re.fullmatch(r"\d{5}", valor))
+        # Aceptar CP si empieza por digitos y tiene al menos 5 caracteres
+        digitos = re.sub(r"\D", "", valor)
+        return len(digitos) >= 5
     if campo == "dni":
-        return bool(re.fullmatch(r"\d{8}[A-Za-z]|[XYZxyz]\d{7}[A-Za-z]", valor))
+        # Aceptar DNI con formato aproximado: al menos 7 digitos + letra al final
+        digitos = re.sub(r"\D", "", valor[:-1]) if valor else ""
+        letra = valor[-1] if valor else ""
+        return len(digitos) >= 7 and letra.isalpha()
     if campo == "correo":
         return "@" in valor
     if campo == "dataNacemento":
-        return bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", valor))
+        # Aceptar fecha con formato aproximado: digitos y separadores
+        digitos = re.sub(r"\D", "", valor)
+        return len(digitos) == 8
     if campo in ("telefono", "telefonoMovil"):
-        return bool(re.fullmatch(r"\d{9}", valor.replace(" ", "")))
+        digitos = re.sub(r"\D", "", valor)
+        return len(digitos) >= 9
     if campo in ("numero", "bloque", "andar", "porta"):
-        return bool(re.fullmatch(r"\d{1,4}[A-Za-zº]?", valor))
+        # Aceptar cualquier valor con al menos un digito
+        return bool(re.search(r"\d", valor))
+    if campo == "provincia":
+        # Rechazar valores que sean claramente un CP (5 digitos) o un codigo de concello
+        digitos = re.sub(r"\D", "", valor)
+        if len(digitos) == 5:
+            return False
+        return True
     if campo == "sexo":
-        return valor in ("F", "M")
+        return valor.upper() in ("F", "M")
     if campo == "anoAcademico":
-        return bool(re.fullmatch(r"\d{3,4}", valor))
+        digitos = re.sub(r"\D", "", valor)
+        return len(digitos) >= 3
     return True
 
 
@@ -470,7 +786,7 @@ def asignar_etiquetas_a_campos(detecciones: list) -> dict:
                     break
             continue
 
-        # Caso normal
+        # Caso normal: buscar valor debajo o a la derecha de la etiqueta
         mejor_valor = None
         mejor_dist = float("inf")
         mejor_idx_valor = None
@@ -486,8 +802,16 @@ def asignar_etiquetas_a_campos(detecciones: list) -> dict:
             dy = y_v - y_e
             dx = abs(x_v - x_e)
 
-            if 0 < dy < 3 * altura_e and dx < ancho_e * 0.8:
+            # Valor debajo de la etiqueta (tolerancia relajada: hasta 6*altura_e)
+            if 0 < dy < 6 * altura_e and dx < ancho_e * 1.2:
                 dist = dy
+                if dist < mejor_dist:
+                    mejor_dist = dist
+                    mejor_valor = v
+                    mejor_idx_valor = j
+            # Valor en la misma linea a la derecha (dy aproximadamente 0, dx moderado)
+            elif abs(dy) <= altura_e * 0.5 and ancho_e * 0.5 < dx < ancho_e * 3.0:
+                dist = dx
                 if dist < mejor_dist:
                     mejor_dist = dist
                     mejor_valor = v
@@ -561,17 +885,141 @@ def calcular_posiciones_relativas(detecciones, etiquetas_encontradas):
 
 
 # ---------------------------------------------------------------------------
+# Funciones de modo de depuración
+# ---------------------------------------------------------------------------
+
+def render_pdf_page_to_image(pdf_path: Path, page_index: int = 0, dpi: int = 300) -> np.ndarray:
+    """
+    Renderiza una página del PDF a una imagen numpy (BGR, para cv2).
+    Usa pypdfium2 al DPI indicado.
+    """
+    doc = pdfium.PdfDocument(str(pdf_path))
+    try:
+        page = doc[page_index]
+        scale = dpi / 72.0
+        bitmap = page.render(scale=scale, grayscale=False)
+        arr = bitmap.to_numpy()
+        if arr.ndim == 3 and arr.shape[2] == 4:
+            arr = cv2.cvtColor(arr, cv2.COLOR_RGBA2BGR)
+        elif arr.ndim == 3 and arr.shape[2] == 3:
+            arr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR)
+        return np.ascontiguousarray(arr)
+    finally:
+        doc.close()
+
+
+def dibujar_bbox(img: np.ndarray, bbox, color, grosor=2, texto=None, fuente_escala=0.5):
+    """
+    Dibuja un rectángulo (bbox) en la imagen. bbox puede ser [x0, y0, x1, y1]
+    o [[x0,y0],[x1,y1],[x2,y2],[x3,y3]].
+    """
+    if not bbox or len(bbox) == 0:
+        return None
+    if len(bbox) == 4 and all(isinstance(p, (int, float)) for p in bbox):
+        x0, y0, x1, y1 = int(bbox[0]), int(bbox[1]), int(bbox[2]), int(bbox[3])
+    elif len(bbox) == 4:
+        xs = [int(p[0]) for p in bbox]
+        ys = [int(p[1]) for p in bbox]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+    else:
+        return None
+
+    x0 = max(0, min(x0, img.shape[1] - 1))
+    y0 = max(0, min(y0, img.shape[0] - 1))
+    x1 = max(0, min(x1, img.shape[1] - 1))
+    y1 = max(0, min(y1, img.shape[0] - 1))
+
+    cv2.rectangle(img, (x0, y0), (x1, y1), color, grosor)
+
+    if texto is not None:
+        cv2.putText(img, texto, (x0, max(y0 - 5, 15)),
+                    cv2.FONT_HERSHEY_SIMPLEX, fuente_escala, color, 1, cv2.LINE_AA)
+
+    return (x0, y0)
+
+
+def generar_imagen_debug(imagen, detecciones, campos, etiquetas_encontradas):
+    """
+    Dibuja sobre una copia de la imagen:
+    - Cajas de etiquetas detectadas en rojo.
+    - Cajas de valores asignados en azul.
+    Devuelve la imagen anotada.
+    """
+    img = imagen.copy()
+
+    for idx, d, (etq, campo, num_ap), score in etiquetas_encontradas:
+        dibujar_bbox(
+            img,
+            d["bbox"],
+            (0, 0, 255),
+            grosor=2,
+            texto=f"ET:{etq[:20]}",
+            fuente_escala=0.45,
+        )
+
+    for campo, datos in campos.items():
+        bbox = datos.get("bbox")
+        valor = datos.get("value") or ""
+        dibujar_bbox(
+            img,
+            bbox,
+            (255, 0, 0),
+            grosor=2,
+            texto=f"VA:{campo}={valor[:20]}",
+            fuente_escala=0.45,
+        )
+
+    return img
+
+
+def guardar_archivos_debug(pdf_path, imagen_pagina, imagen_bboxes, salida_json, output_dir=None):
+    """
+    Guarda los tres ficheros de depuración:
+    - <nombre>_p1.png : imagen de la primera página.
+    - <nombre>_bboxes.png : imagen con cajas de etiquetas y valores.
+    - <nombre>_debug.json : JSON completo.
+    Devuelve las rutas de los ficheros guardados.
+    """
+    if output_dir is None:
+        output_dir = pdf_path.parent
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    nombre_base = pdf_path.stem
+
+    ruta_p1 = output_dir / f"{nombre_base}_p1.png"
+    ruta_bboxes = output_dir / f"{nombre_base}_bboxes.png"
+    ruta_json = output_dir / f"{nombre_base}_debug.json"
+
+    cv2.imwrite(str(ruta_p1), imagen_pagina)
+    cv2.imwrite(str(ruta_bboxes), imagen_bboxes)
+
+    with open(ruta_json, "w", encoding="utf-8") as f:
+        json.dump(salida_json, f, ensure_ascii=False, indent=2)
+
+    return {
+        "p1_png": str(ruta_p1),
+        "bboxes_png": str(ruta_bboxes),
+        "debug_json": str(ruta_json),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 def main(argv):
-    if len(argv) not in (2, 3):
-        print("Uso: python scripts/ocr.py <ruta_al_pdf> [dpi]", file=sys.stderr)
-        return 1
+    parser = argparse.ArgumentParser(description="Pipeline OCR con matching por palabras clave y territorial.")
+    parser.add_argument("pdf_path", help="Ruta al archivo PDF")
+    parser.add_argument("dpi", nargs="?", type=int, default=300, help="DPI para rasterización (default: 300)")
+    parser.add_argument("--debug", action="store_true", help="Activar modo de depuración: genera imágenes PNG y JSON de depuración")
+    parser.add_argument("--output-dir", type=str, default=None, help="Carpeta de salida para ficheros de depuración (default: misma carpeta del PDF)")
+    args = parser.parse_args(argv[1:])
 
-    pdf_path = Path(argv[1]).resolve()
-    dpi = int(argv[2]) if len(argv) == 3 else 300
+    pdf_path = Path(args.pdf_path).resolve()
+    dpi = args.dpi
     salida_dir = _HERE.parent / "recursos" / "salida"
+    output_dir = Path(args.output_dir).resolve() if args.output_dir else None
 
     try:
         # Ejecutar Indra OCR con words=True directamente sobre el PDF
@@ -581,8 +1029,6 @@ def main(argv):
         return 2
 
     # Calcular posiciones relativas (para futura mejora del matching)
-    # Necesitamos las etiquetas encontradas. Las calculamos aquí de nuevo (o podríamos
-    # pasarlas desde asignar_etiquetas_a_campos, pero por simplicidad las recalculamos).
     validas = [d for d in detecciones if d["confidence"] >= 0.4]
     validas.sort(key=lambda d: (centro_bbox(d["bbox"])[1], centro_bbox(d["bbox"])[0]))
     etiquetas_encontradas = []
@@ -602,7 +1048,7 @@ def main(argv):
     x_ref, y_ref = calcular_posiciones_relativas(detecciones, etiquetas_encontradas)
 
     fields = asignar_etiquetas_a_campos(detecciones)
-    fields = aplicar_matching_territorial(fields, detecciones)
+    fields = aplicar_matching_territorial_mejorado(fields, detecciones)
 
     for campo, datos in fields.items():
         if campo in CAMPO_A_ID:
@@ -634,6 +1080,20 @@ def main(argv):
     }
 
     print(json.dumps(salida_json, ensure_ascii=False, indent=2))
+
+    # --- Modo de depuración ---
+    if args.debug:
+        try:
+            imagen_pagina = render_pdf_page_to_image(pdf_path, page_index=0, dpi=dpi)
+            imagen_bboxes = generar_imagen_debug(imagen_pagina, detecciones, fields, etiquetas_encontradas)
+            rutas = guardar_archivos_debug(pdf_path, imagen_pagina, imagen_bboxes, salida_json, output_dir=output_dir)
+            print(f"\n[DEBUG] Ficheros generados:", file=sys.stderr)
+            print(f"  - Imagen primera página: {rutas['p1_png']}", file=sys.stderr)
+            print(f"  - Imagen con bboxes:     {rutas['bboxes_png']}", file=sys.stderr)
+            print(f"  - JSON completo:         {rutas['debug_json']}", file=sys.stderr)
+        except Exception as e:
+            print(f"[DEBUG] ERROR generando ficheros de depuración: {e}", file=sys.stderr)
+
     return 0
 
 

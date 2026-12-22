@@ -48,7 +48,7 @@
 - [x] Matching territorial (Levenshtein + validación por prefijo INE): implementado en `scripts/ocr.py` y ejecutado sobre los 5 PDFs de ejemplo (`docs/validation/MATCHING_TERRITORIAL_ANALYSIS.md`).
 - [x] Ajuste de umbral de corrección de 0.85 a 0.80; recuperado `mecanografiado-001` (concello "Carballiño (O)" 32019, score 0.8333) (`docs/validation/MATCHING_TERRITORIAL_ANALYSIS_2.md`).
 - [ ] Contrato JSON (`DATA_MODEL.md` como fichero, no solo como documento).
-- [ ] Extensión Chrome (`manifest.json`, `background.js`, `content.js`).
+- [x] Extensión Chrome (`manifest.json`, `background.js`, `content.js`, `popup.html`) — implementada (Opción A: precarga mínima). Informe en `docs/validation/CHROME_EXTENSION_ANALYSIS.md`. Pendiente: prueba real contra el formulario ED434A.
 - [x] Baseline riguroso con 16 PDFs (7 mecanografiados + 9 manuscritos) comparados contra `_esperado.json` (`docs/validation/BASELINE_16PDFS.md`). Precisión global 27.9% (34.9% con variación).
 - [x] Prueba exhaustiva de TrOCR handwritten (ONNX) sobre los 911 recortes de los 9 manuscritos (`docs/validation/TROCR_HANDWRITTEN_ANALYSIS.md`). Resultado: TrOCR 2.96% vs PaddleOCR 6.7% — NO mejora, no se integra.
 - [ ] Mapeo `codAnoAcademico` → año (pendiente de recibir el JSON del formulario).
@@ -60,6 +60,12 @@
 - [x] Probar `words=True` para obtener bboxes por palabra y habilitar matching por etiquetas con Indra OCR (informe en `docs/validation/INDRA_OCR_WORDS_ANALYSIS.md`).
 - [x] Probar `words=True` sobre TODOS los 16 PDFs del baseline para validar mejora en matching (informe en `docs/validation/INDRA_OCR_WORDS_TODOS_ANALYSIS.md`). Resultado: precisión idéntica a `words=False` (89.44% / 35.27%), bboxes disponibles en todos los PDFs.
 - [x] Integrar Indra OCR (con `words=True`) en `scripts/ocr.py` sustituyendo a PaddleOCR-json. Resultado: 90.68% (mecanografiados), 38.16% (manuscritos), 61.14% global (informe en `docs/validation/INDRA_OCR_INTEGRATION_ANALYSIS.md`).
+- [x] **Modo de depuración (`--debug`) en `scripts/ocr.py`**: genera `_p1.png`, `_bboxes.png`, `_debug.json` (informe en `docs/validation/DEBUG_MODE_ANALYSIS.md`).
+- [x] **Modo de depuración en `servidor_ocr.py`**: endpoint `/ocr` acepta `pdf_base64`, `debug=true`, devuelve imágenes en base64.
+- [x] **Modo de depuración en extensión Chrome**: botón seleccionar PDF en `popup.html`, lógica en `popup.js` y `background.js`, permiso `downloads` en `manifest.json`.
+- [x] **Mejora matching por etiquetas en `scripts/ocr.py`**: `ETIQUETAS` ampliada (+50 variantes), restricciones geométricas relajadas, `es_valor_valido()` más permisivo. Resultado: 14/26 campos (~54%) vs 7/26 antes (~27%). Informe en `docs/validation/MATCHING_IMPROVEMENT_ANALYSIS.md`.
+- [x] **Mejora matching territorial en `scripts/ocr.py`**: `aplicar_matching_territorial_mejorado()` con inferencia de provincia del CP, matching por proximidad, filtrado jerárquico, casos especiales CP.
+- [x] **Precarga de comboboxes en `extension/content.js`**: `setearSelect()` actualiza input visible (`*_input`), nueva función `setearCombobox()`, `precargarTerritorial()` usa `setearCombobox`.
 - [ ] Integrar `indra-ocr` como motor alternativo para manuscritos y como motor principal para mecanografiados (análisis en `docs/validation/INDRA_OCR_ANALYSIS.md`, `docs/validation/INDRA_OCR_MECANOGRAFIADOS_ANALYSIS.md` y `docs/validation/INDRA_OCR_MANUSCRITOS_ANALYSIS.md`): reutilizar anclaje por palabras clave, validación de formato por campo y matching territorial; `status: "review"` en todos los campos. No modificar `scripts/ocr.py` hasta la sesión de integración.
 - [ ] Implementar matching por etiquetas con bboxes en `scripts/ocr.py` (sesion futura).
 - [ ] Licencia del proyecto (o confirmar que se mantiene sin licencia).
